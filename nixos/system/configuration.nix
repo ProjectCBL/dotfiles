@@ -2,9 +2,132 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
+  pkgsUnstable = import inputs.nixpkgs-unstable {
+    config.allowUnfree = true;
+    inherit (pkgs) system;
+  };
+
+  pkgsDiscord = import inputs.nixpkgs-discord {
+    config.allowUnfreePredicate = pkg: lib.hasPrefix "discord" (lib.getName pkg);
+    inherit (pkgs) system;
+  };
+
+  kyberVersion = "0.1.0-beta.6.4.13";
+  kyberSource = pkgs.fetchurl {
+    url = "https://github.com/simonlinuxcraft/kyber-linuxport-unofficial/releases/download/v${kyberVersion}/KyberLinuxPort-x86_64.AppImage";
+    hash = "sha256-GRnHeGSLoqE1vXS5/ffMF/ZhJMznQ6w/OQ3/3WDo6b4=";
+  };
+  kyberAppDir = pkgs.appimageTools.extractType2 {
+    pname = "kyber-launcher";
+    version = kyberVersion;
+    src = kyberSource;
+  };
+  kyberRuntime = pkgs.appimageTools.wrapAppImage {
+    pname = "kyber-launcher";
+    version = kyberVersion;
+    src = kyberAppDir;
+    extraPkgs = p: [
+      p.gnutls
+      p.nettle
+      p.python3
+    ];
+  };
+  kyberLauncher = pkgs.writeShellScriptBin "kyber-launcher" ''
+    export KYBER_NO_AUTO_INSTALL=1
+    export KYBER_UPDATE_URL=
+    export __GL_MaxFramesAllowed=1
+    exec ${kyberRuntime}/bin/kyber-launcher "$@"
+  '';
+  kyberQrcHandler = pkgs.buildFHSEnv {
+    name = "kyber-qrc-handler";
+    targetPkgs = p: [ p.zlib ];
+    runScript = "${kyberAppDir}/usr/bin/cli/maxima-bootstrap";
+  };
+  kyberNxmHandler = pkgs.writeShellApplication {
+    name = "kyber-nxm-handler";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      exec ${pkgs.bash}/bin/bash ${kyberAppDir}/usr/bin/cli/bin/nxm_handler.sh "$@"
+    '';
+  };
+  kyberIcon = "${kyberAppDir}/usr/share/icons/hicolor/256x256/apps/kyber-linux.png";
+  kyberDesktop = pkgs.makeDesktopItem {
+    name = "kyber-linuxport";
+    desktopName = "Kyber (Linux Port)";
+    genericName = "Star Wars Battlefront II Mod Launcher";
+    comment = "Unofficial Linux port of the Kyber mod launcher";
+    exec = "${kyberLauncher}/bin/kyber-launcher %U";
+    icon = kyberIcon;
+    terminal = false;
+    categories = [ "Game" ];
+    startupWMClass = "kyber-linux";
+    keywords = [
+      "BF2"
+      "Battlefront"
+      "Kyber"
+      "StarWars"
+    ];
+  };
+  kyberQrcDesktop = pkgs.makeDesktopItem {
+    name = "kyber-linuxport-qrc";
+    desktopName = "Kyber QRC Handler";
+    comment = "Receives qrc:// OAuth redirects for the Kyber EA login flow.";
+    exec = "${kyberQrcHandler}/bin/kyber-qrc-handler %u";
+    noDisplay = true;
+    terminal = false;
+    startupNotify = false;
+    mimeTypes = [ "x-scheme-handler/qrc" ];
+  };
+  kyberNxmDesktop = pkgs.makeDesktopItem {
+    name = "kyber-linuxport-nxm";
+    desktopName = "Kyber NXM Handler";
+    comment = "Receives nxm:// links for Kyber mod downloads.";
+    exec = "${kyberNxmHandler}/bin/kyber-nxm-handler %u";
+    noDisplay = true;
+    terminal = false;
+    startupNotify = false;
+    mimeTypes = [ "x-scheme-handler/nxm" ];
+  };
+
+  # Qylock's shim omits hostName, so SDDM-oriented themes disable their
+  # login and power handlers when used as a Quickshell session lock.
+  qylockQuickshell = (
+    inputs.qylock.legacyPackages.${pkgs.stdenv.hostPlatform.system}.mkQuickshell {
+      defaultTheme = "pixel-dusk-city";
+    }
+  ).overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      shim="$out/share/qylock/shim/SddmShim.qml"
+      substituteInPlace "$shim" \
+        --replace-fail 'property var sddm: QtObject {' 'property var sddm: QtObject {
+            property string hostName: "qylock"
+        '
+      substituteInPlace "$shim" \
+        --replace-fail 'function reboot() {' 'function suspend() { Quickshell.execDetached(["systemctl", "suspend"]); }
+            function reboot() {'
+      # SDDM provides `keyboard`; Quickshell does not.
+      substituteInPlace "$out/share/qylock/themes/pixel-dusk-city/Main.qml" \
+        --replace-fail 'keyboard.numLock = true' 'if (typeof keyboard !== "undefined") keyboard.numLock = true'
+      wrapProgram "$out/bin/qylock-lock" \
+        --suffix QT_PLUGIN_PATH : "${pkgsUnstable.qt6.qtmultimedia}/lib/qt-6/plugins"
+    '';
+  });
+
+  yahrQuickshell = pkgs.writeShellScriptBin "yahr-quickshell" ''
+    export QML_IMPORT_PATH=${pkgs.kdePackages.qt5compat}/lib/qt-6/qml
+    export QML2_IMPORT_PATH=${pkgs.kdePackages.qt5compat}/lib/qt-6/qml
+    exec ${pkgs.quickshell}/bin/qs -n -p "$HOME/.config/quickshell" "$@"
+  '';
+
   easyEffectsInputPreset = {
     input = {
       blocklist = [ ];
@@ -22,45 +145,65 @@ let
     };
   };
 
-  easyEffectsPresetFile =
-    pkgs.writeText "easyeffects-rnnoise-input-preset.json"
-      (builtins.toJSON easyEffectsInputPreset);
+  easyEffectsPresetFile = pkgs.writeText "easyeffects-rnnoise-input-preset.json" (
+    builtins.toJSON easyEffectsInputPreset
+  );
 in
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+  ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # NVIDIA 595 currently fails to compile against the 7.2 kernel snapshot.
+  boot.kernelPackages = pkgs.linuxPackages_6_18;
 
   networking.hostName = "projectcbl"; # Define your hostname.
 
-  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-    "steam"
-    "discord"
-    "steam-run"
-    "nvidia-x11"
-    "steam-original"
-    "steam-unwrapped"
-    "nvidia-settings"
-    "nvidia-kernel-modules"
-  ];
+  # Qylock supplies both the SDDM login theme and the session lock screen.
+  programs.qylock = {
+    enable = true;
+    theme = "pixel-dusk-city";
+    quickshell.enable = false; # Use the patched wrapper below.
+  };
+  # Nixarchy also sets an SDDM theme; use qylock's selected theme.
+  services.displayManager.sddm.theme = lib.mkForce "pixel-dusk-city";
+
+  nixpkgs.config.allowUnfreePredicate =
+    pkg:
+    builtins.elem (lib.getName pkg) [
+      "steam"
+      "discord"
+      "steam-run"
+      "nvidia-x11"
+      "steam-original"
+      "steam-unwrapped"
+      "nvidia-settings"
+      "nvidia-kernel-modules"
+    ];
 
   # Configure network connections interactively with nmcli or nmtui.
   networking.networkmanager.enable = true;
 
   fileSystems."/mnt/ssd-1tb" = {
     device = "/dev/disk/by-uuid/F08CE6128CE5D2E0";
-    fsType = "ntfs3";
+    fsType = "ntfs-3g";
     options = [
       "nofail"
       "uid=1000"
       "gid=100"
       "umask=0022"
     ];
+  };
+
+  fileSystems."/mnt/ssd-1tb/SteamLibrary/steamapps/compatdata" = {
+    device = "/home/projectcbl/.local/share/Steam/ssd-compatdata";
+    fsType = "none";
+    options = [ "bind" "nofail" ];
+    depends = [ "/mnt/ssd-1tb" ];
   };
 
   systemd.tmpfiles.rules = [
@@ -91,15 +234,8 @@ in
   #   useXkbConfig = true; # use xkb.options in tty.
   # };
 
-  # Enable the X11 windowing system.
-  # services.xserver.enable = true;
-  services.xserver = {
-    enable = true;
-    videoDrivers = [ "nvidia" ];
-    windowManager.qtile.enable = true;
-  };
-
-  services.displayManager.defaultSession = "hyprland";
+  # Nixarchy supplies the Omarchy Wayland session and its SDDM greeter.
+  services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.nvidia = {
     open = false;
@@ -108,22 +244,23 @@ in
     powerManagement.enable = true;
   };
 
-  programs.hyprland.enable = true;
   programs.zsh.enable = true;
 
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
-    LIBVA_DRIVER_NAME = "nvidia";
     GBM_BACKEND = "nvidia-drm";
     __GLX_VENDOR_LIBRARY_NAME = "nvidia";
   };
 
-  xdg.portal = {
-    enable = true;
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-gtk
-      xdg-desktop-portal-hyprland
-    ];
+  xdg.mime = {
+    addedAssociations = {
+      "x-scheme-handler/nxm" = "kyber-linuxport-nxm.desktop";
+      "x-scheme-handler/qrc" = "kyber-linuxport-qrc.desktop";
+    };
+    defaultApplications = {
+      "x-scheme-handler/nxm" = "kyber-linuxport-nxm.desktop";
+      "x-scheme-handler/qrc" = "kyber-linuxport-qrc.desktop";
+    };
   };
 
   # Configure keymap in X11
@@ -195,7 +332,9 @@ in
   programs.firefox.enable = true;
   programs.steam = {
     enable = true;
-    extraCompatPackages = [ pkgs.dwproton-bin ];
+    extraCompatPackages = [
+      inputs.nixpkgs-dwproton.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dwproton-bin
+    ];
   };
 
   # List packages installed in system profile.
@@ -204,38 +343,57 @@ in
     gh
     git
     zsh
-    vim     
+    vim
     wofi
     btop
     wget
     tmux
     grim
     unzip
-    codex
     slurp
+    vtsls
     waybar
     neovim
-    easyeffects
+    nodejs
     ghostty
-    discord
+    pkgsDiscord.discord
     hyprlock
+    qylockQuickshell
     hypridle
+    kyberDesktop
+    kyberLauncher
+    kyberNxmDesktop
+    kyberNxmHandler
+    kyberQrcDesktop
+    kyberQrcHandler
+    lutris
+    prettier
     nwg-look
     fastfetch
     hyprpaper
     xdg-utils
     playerctl
+    typescript
     quickshell
+    yahrQuickshell
     pulsemixer
     pulseaudio
+    easyeffects
     wireplumber
     wl-clipboard
     bibata-cursors
     papirus-icon-theme
+    pkgsUnstable.codex
     kdePackages.dolphin
     kdePackages.gwenview
     swaynotificationcenter
+    kdePackages.qtdeclarative
+    wineWow64Packages.stable
+    winetricks
   ];
+
+  # Kyber's self-installer and updater are disabled above. NixOS owns the
+  # launcher, desktop entries, and protocol handlers instead.
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.

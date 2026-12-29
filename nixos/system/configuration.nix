@@ -21,6 +21,28 @@ let
     inherit (pkgs) system;
   };
 
+  # nixpkgs still has 1.0.173, which never completes the voice encryption
+  # handshake, so nobody can be heard. Drop this override (and the JSON file)
+  # once nixpkgs-discord has 1.0.177 or newer.
+  discord = pkgsDiscord.discord.override {
+    source = lib.importJSON ./discord-source.json;
+  };
+
+  # nixpkgs still has 11.0-19; 11.0-20 adds kernel32 stubs that Wuthering
+  # Waves 4.0 needs. Drop this override once nixpkgs-dwproton catches up.
+  dwproton =
+    inputs.nixpkgs-dwproton.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dwproton-bin.overrideAttrs
+      (
+        finalAttrs: _: {
+          version = "dwproton-11.0-20";
+          toolName = "${finalAttrs.version}-x86_64";
+          src = pkgs.fetchzip {
+            url = "https://dawn.wine/dawn-winery/dwproton/releases/download/${finalAttrs.version}/${finalAttrs.version}-x86_64.tar.xz";
+            hash = "sha256-1sQ7ryXJ+7YfltXP+0KNEINiMYvI58O9V2sQHm2JLwg=";
+          };
+        }
+      );
+
   kyberVersion = "0.1.0-beta.6.4.13";
   kyberSource = pkgs.fetchurl {
     url = "https://github.com/simonlinuxcraft/kyber-linuxport-unofficial/releases/download/v${kyberVersion}/KyberLinuxPort-x86_64.AppImage";
@@ -135,7 +157,8 @@ let
 
       "rnnoise#0" = {
         bypass = false;
-        enable-vad = true;
+        # The voice gate muted quiet words and word endings on calls.
+        enable-vad = false;
         input-gain = 0.0;
         model-path = "";
         output-gain = 0.0;
@@ -342,9 +365,7 @@ in
   programs.firefox.enable = true;
   programs.steam = {
     enable = true;
-    extraCompatPackages = [
-      inputs.nixpkgs-dwproton.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dwproton-bin
-    ];
+    extraCompatPackages = [ dwproton ];
   };
 
   # List packages installed in system profile.
@@ -366,7 +387,7 @@ in
     neovim
     nodejs
     ghostty
-    pkgsDiscord.discord
+    discord
     hyprlock
     qylockQuickshell
     hypridle

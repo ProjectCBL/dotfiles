@@ -43,83 +43,6 @@ let
         }
       );
 
-  kyberVersion = "0.1.0-beta.6.4.13";
-  kyberSource = pkgs.fetchurl {
-    url = "https://github.com/simonlinuxcraft/kyber-linuxport-unofficial/releases/download/v${kyberVersion}/KyberLinuxPort-x86_64.AppImage";
-    hash = "sha256-GRnHeGSLoqE1vXS5/ffMF/ZhJMznQ6w/OQ3/3WDo6b4=";
-  };
-  kyberAppDir = pkgs.appimageTools.extractType2 {
-    pname = "kyber-launcher";
-    version = kyberVersion;
-    src = kyberSource;
-  };
-  kyberRuntime = pkgs.appimageTools.wrapAppImage {
-    pname = "kyber-launcher";
-    version = kyberVersion;
-    src = kyberAppDir;
-    extraPkgs = p: [
-      p.gnutls
-      p.nettle
-      p.python3
-    ];
-  };
-  kyberLauncher = pkgs.writeShellScriptBin "kyber-launcher" ''
-    export KYBER_NO_AUTO_INSTALL=1
-    export KYBER_UPDATE_URL=
-    export __GL_MaxFramesAllowed=1
-    exec ${kyberRuntime}/bin/kyber-launcher "$@"
-  '';
-  kyberQrcHandler = pkgs.buildFHSEnv {
-    name = "kyber-qrc-handler";
-    targetPkgs = p: [ p.zlib ];
-    runScript = "${kyberAppDir}/usr/bin/cli/maxima-bootstrap";
-  };
-  kyberNxmHandler = pkgs.writeShellApplication {
-    name = "kyber-nxm-handler";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = ''
-      exec ${pkgs.bash}/bin/bash ${kyberAppDir}/usr/bin/cli/bin/nxm_handler.sh "$@"
-    '';
-  };
-  kyberIcon = "${kyberAppDir}/usr/share/icons/hicolor/256x256/apps/kyber-linux.png";
-  kyberDesktop = pkgs.makeDesktopItem {
-    name = "kyber-linuxport";
-    desktopName = "Kyber (Linux Port)";
-    genericName = "Star Wars Battlefront II Mod Launcher";
-    comment = "Unofficial Linux port of the Kyber mod launcher";
-    exec = "${kyberLauncher}/bin/kyber-launcher %U";
-    icon = kyberIcon;
-    terminal = false;
-    categories = [ "Game" ];
-    startupWMClass = "kyber-linux";
-    keywords = [
-      "BF2"
-      "Battlefront"
-      "Kyber"
-      "StarWars"
-    ];
-  };
-  kyberQrcDesktop = pkgs.makeDesktopItem {
-    name = "kyber-linuxport-qrc";
-    desktopName = "Kyber QRC Handler";
-    comment = "Receives qrc:// OAuth redirects for the Kyber EA login flow.";
-    exec = "${kyberQrcHandler}/bin/kyber-qrc-handler %u";
-    noDisplay = true;
-    terminal = false;
-    startupNotify = false;
-    mimeTypes = [ "x-scheme-handler/qrc" ];
-  };
-  kyberNxmDesktop = pkgs.makeDesktopItem {
-    name = "kyber-linuxport-nxm";
-    desktopName = "Kyber NXM Handler";
-    comment = "Receives nxm:// links for Kyber mod downloads.";
-    exec = "${kyberNxmHandler}/bin/kyber-nxm-handler %u";
-    noDisplay = true;
-    terminal = false;
-    startupNotify = false;
-    mimeTypes = [ "x-scheme-handler/nxm" ];
-  };
-
   # Qylock's shim omits hostName, so SDDM-oriented themes disable their
   # login and power handlers when used as a Quickshell session lock.
   qylockQuickshell = (
@@ -285,17 +208,6 @@ in
     __GLX_VENDOR_LIBRARY_NAME = "nvidia";
   };
 
-  xdg.mime = {
-    addedAssociations = {
-      "x-scheme-handler/nxm" = "kyber-linuxport-nxm.desktop";
-      "x-scheme-handler/qrc" = "kyber-linuxport-qrc.desktop";
-    };
-    defaultApplications = {
-      "x-scheme-handler/nxm" = "kyber-linuxport-nxm.desktop";
-      "x-scheme-handler/qrc" = "kyber-linuxport-qrc.desktop";
-    };
-  };
-
   # Configure keymap in X11
   # services.xserver.xkb.layout = "us";
   # services.xserver.xkb.options = "eurosign:e,caps:escape";
@@ -391,12 +303,6 @@ in
     hyprlock
     qylockQuickshell
     hypridle
-    kyberDesktop
-    kyberLauncher
-    kyberNxmDesktop
-    kyberNxmHandler
-    kyberQrcDesktop
-    kyberQrcHandler
     lutris
     prettier
     nwg-look
@@ -422,9 +328,6 @@ in
     wineWow64Packages.stable
     winetricks
   ];
-
-  # Kyber's self-installer and updater are disabled above. NixOS owns the
-  # launcher, desktop entries, and protocol handlers instead.
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.

@@ -1,0 +1,140 @@
+# Noctalia desktop shell: bar, launcher, notifications, wallpaper, control
+# center (sound, Bluetooth, network). Started from hyprland.lua.
+#
+# Changes made in Noctalia's Settings window are saved to
+# ~/.local/state/noctalia/settings.toml and win over the values below.
+{
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+
+{
+  # Noctalia's Bluetooth panel replaces Blueman. bt-agent (from Nixarchy)
+  # accepts every pairing request by itself, so Noctalia could never ask.
+  services.blueman.enable = false;
+  systemd.user.services.bt-agent.enable = lib.mkForce false;
+
+  home-manager.users.projectcbl = {
+    imports = [ inputs.noctalia.homeModules.default ];
+
+    programs.noctalia = {
+      enable = true;
+      package = inputs.nixpkgs-noctalia.legacyPackages.${pkgs.stdenv.hostPlatform.system}.noctalia;
+
+      # Commands the plugins call.
+      extraPackages = with pkgs; [
+        curl
+        ffmpeg
+        grim
+        hyprpicker
+        imagemagick
+        jq
+        lua5_5 # Must match the Lua version Hyprland is built with.
+        pulseaudio
+        python3
+        qrencode
+        slurp
+        tesseract
+        translate-shell
+        util-linux
+        zbar
+      ];
+
+      settings = {
+        shell.setup_wizard_enabled = false;
+
+        # qylock stays the lock screen (SUPER+L, hypridle). With both enabled,
+        # each would lock the session.
+        lockscreen.enabled = false;
+
+        wallpaper = {
+          enabled = true;
+          directory = "/home/projectcbl/Pictures/Wallpapers";
+          default.path = "/home/projectcbl/Pictures/Wallpapers/Custom/wp14215581-google-art-wallpapers.png";
+        };
+
+        bar.main = {
+          position = "top";
+          start = [
+            "launcher"
+            "workspaces"
+            "overview"
+          ];
+          center = [ "clock" ];
+          end = [
+            "media"
+            "discord-voice"
+            "tray"
+            "nixos-updates"
+            "screen-toolkit"
+            "keybinds"
+            "hyprland-settings"
+            "notifications"
+            "clipboard"
+            "network"
+            "bluetooth"
+            "input-volume"
+            "volume"
+            "control-center"
+            "session"
+          ];
+        };
+
+        widget = {
+          bluetooth.show_label = true;
+          volume.device = "output";
+          input-volume = {
+            type = "volume";
+            device = "input";
+            show_label = false;
+          };
+
+          overview.type = "omerfuyar/overview:widget";
+          discord-voice.type = "raycursive/discord-voice:bar";
+          nixos-updates.type = "dmopp/nixos-updates:updates";
+          screen-toolkit.type = "alexander/screen-toolkit:widget";
+          keybinds.type = "kenn/keybind-cheatsheet:keybinds";
+          hyprland-settings.type = "michael-retunzew/hyprland-settings:button";
+        };
+
+        plugins = {
+          # Community plugins come from flake.lock and never update themselves.
+          auto_update = "official";
+          enabled = [
+            "alexander/screen-toolkit"
+            "dmopp/nixos-updates"
+            "kenn/keybind-cheatsheet"
+            "michael-retunzew/hyprland-settings"
+            "omerfuyar/overview"
+            "raycursive/discord-voice"
+          ];
+          source = [
+            {
+              name = "official";
+              kind = "git";
+              location = "https://github.com/noctalia-dev/official-plugins";
+              enabled = true;
+            }
+            {
+              name = "community";
+              kind = "path";
+              location = "${inputs.noctalia-community-plugins}";
+              enabled = true;
+            }
+          ];
+        };
+
+        plugin_settings = {
+          "raycursive/discord-voice".discord_binary = "/run/current-system/sw/bin/discord";
+          "dmopp/nixos-updates" = {
+            flake_dir = "/home/projectcbl/dotfiles";
+            nixos_configuration = "projectcbl";
+            check_interval_hours = 24;
+          };
+        };
+      };
+    };
+  };
+}

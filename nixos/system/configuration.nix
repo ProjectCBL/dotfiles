@@ -162,7 +162,6 @@ in
     powerOnBoot = true;
   };
 
-  services.blueman.enable = true;
   services.upower.enable = true;
 
   # Set your time zone.
@@ -323,7 +322,6 @@ in
     pkgsUnstable.codex
     kdePackages.dolphin
     kdePackages.gwenview
-    swaynotificationcenter
     kdePackages.qtdeclarative
     wineWow64Packages.stable
     winetricks

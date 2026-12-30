@@ -24,6 +24,22 @@
     # Likewise for dwproton only:
     #   nix flake update nixpkgs-dwproton
     nixpkgs-dwproton.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Likewise for the Noctalia package only:
+    #   nix flake update nixpkgs-noctalia
+    nixpkgs-noctalia.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Home Manager module only; keep the tag in step with the package above.
+    noctalia = {
+      url = "github:noctalia-dev/noctalia/v5.8.0";
+      inputs.nixpkgs.follows = "nixpkgs-noctalia";
+    };
+    # Third-party code that runs in the session, so it is pinned here instead of
+    # being auto-updated by Noctalia:
+    #   nix flake update noctalia-community-plugins
+    noctalia-community-plugins = {
+      url = "github:noctalia-dev/community-plugins";
+      flake = false;
+    };
 
     qylock = {
       url = "github:Darkkal44/qylock";
@@ -61,6 +77,7 @@
           nixarchy.inputs.home-manager.nixosModules.home-manager
           ./nixos/system/configuration.nix
           ./nixos/nixarchy.nix
+          ./nixos/noctalia.nix
           ./nixarchy-apps.nix
         ];
       };

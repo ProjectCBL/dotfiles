@@ -37,7 +37,8 @@ hl.monitor({
 -- Set programs that you use
 local terminal = "ghostty"
 local fileManager = "nautilus"
-local menu = "wofi --show drun"
+local noctalia = "noctalia msg "
+local menu = noctalia .. "panel-toggle launcher"
 
 
 -------------------
@@ -53,7 +54,8 @@ hl.on("hyprland.start", function ()
    hl.exec_cmd(terminal)
    hl.exec_cmd("nm-applet")
    hl.exec_cmd("hypridle")
-   hl.exec_cmd("yahr-quickshell & hyprpaper & firefox")
+   hl.exec_cmd("noctalia")
+   hl.exec_cmd("firefox")
 end)
 
 
@@ -271,7 +273,16 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/projectcbl/.config/hypr/scripts/lock-screen"))
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("/home/projectcbl/.config/quickshell/toggle-app-launcher"))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(noctalia .. "panel-toggle control-center"))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(noctalia .. "panel-toggle clipboard"))
+hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(noctalia .. "settings-toggle"))
+hl.bind(mainMod .. " + SHIFT + comma", hl.dsp.exec_cmd(noctalia .. "panel-toggle michael-retunzew/hyprland-settings:panel"))
+hl.bind(mainMod .. " + TAB", hl.dsp.exec_cmd(noctalia .. "panel-toggle omerfuyar/overview:center"))
+hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd(noctalia .. "panel-toggle kenn/keybind-cheatsheet:cheatsheet"))
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(noctalia .. "panel-toggle alexander/screen-toolkit:panel"))
+hl.bind("ALT + TAB", hl.dsp.exec_cmd(noctalia .. "window-switcher hold"))
+hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd(noctalia .. "window-switcher hold reverse"))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 
@@ -371,6 +382,24 @@ hl.window_rule({
     no_focus = true,
 })
 
+-- Noctalia's settings window.
+hl.window_rule({
+    name  = "noctalia-settings",
+    match = { class = "dev.noctalia.Noctalia" },
+
+    float = true,
+    size  = "monitor_w*0.5625 monitor_h*0.85",
+})
+
+-- Noctalia animates its own surfaces; Hyprland's animations on top of that
+-- make panels tear.
+hl.layer_rule({
+    name  = "noctalia-no-anim",
+    match = { namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$" },
+
+    no_anim = true,
+})
+
 -- Layer rules also return a handle.
 -- local overlayLayerRule = hl.layer_rule({
 --     name  = "no-anim-overlay",
@@ -387,3 +416,7 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+-- Written by the Hyprland Settings panel (Noctalia plugin). Values saved there
+-- win over everything above.
+require("hyprland-settings")

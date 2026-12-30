@@ -40,3 +40,28 @@ hyprctl reload
 
 Nixarchy's Install menu records selections in `nixarchy-apps.nix`; applying
 them remains declarative and rebuilds this flake.
+
+## Noctalia
+
+`nixos/noctalia.nix` sets up the Noctalia shell (bar, launcher, notifications,
+wallpaper, sound and Bluetooth panels) and its plugins; `hyprland.lua` starts
+it. Changes made in its Settings window go to
+`~/.local/state/noctalia/settings.toml` and win over the Nix values.
+
+Community plugins are pinned in `flake.lock`. To update them:
+
+```bash
+nix flake update noctalia-community-plugins
+```
+
+| Key | Opens |
+| --- | --- |
+| `SUPER+Space`, `SUPER+A` | Launcher |
+| `SUPER+N` | Control center (sound, Bluetooth, network) |
+| `SUPER+B` | Clipboard history |
+| `SUPER+,` | Noctalia settings |
+| `SUPER+Shift+,` | Hyprland settings |
+| `SUPER+Tab` | Workspace overview |
+| `SUPER+F1` | Keybind cheatsheet |
+| `SUPER+T` | Screen tools |
+| `ALT+Tab` | Window switcher |

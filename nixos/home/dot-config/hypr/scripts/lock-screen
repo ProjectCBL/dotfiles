@@ -1,0 +1,8 @@
+#!/run/current-system/sw/bin/bash
+# Keep one session locker active and fall back to Hyprlock if qylock fails.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/qylock-session.lock"
+flock -n 9 || exit 0
+if command -v qylock-lock >/dev/null 2>&1; then
+    qylock-lock "$@" && exit 0
+fi
+exec hyprlock

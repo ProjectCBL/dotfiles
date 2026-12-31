@@ -164,6 +164,13 @@ in
 
   services.upower.enable = true;
 
+  # Keep the USB capture card (MacroSilicon) awake. It sometimes stops
+  # responding, which knocks out the hub it shares with the keyboard,
+  # Logitech receiver, webcam and microphone for a few seconds.
+  services.udev.extraRules = ''
+    ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="345f", ATTR{idProduct}=="2131", ATTR{power/control}="on"
+  '';
+
   # Set your time zone.
   time.timeZone = "America/New_York";
 

@@ -36,7 +36,12 @@ in
 
     programs.noctalia = {
       enable = true;
-      package = inputs.nixpkgs-noctalia.legacyPackages.${pkgs.stdenv.hostPlatform.system}.noctalia;
+      # The patch curves the bar's segments up into the screen edge, lets the
+      # clock segment be this wide, and keeps panels attached to the invisible
+      # bar solid. Noctalia compiles locally because of it.
+      package = inputs.nixpkgs-noctalia.legacyPackages.${pkgs.stdenv.hostPlatform.system}.noctalia.overrideAttrs (
+        old: { patches = (old.patches or [ ]) ++ [ ./patches/noctalia-segments.patch ]; }
+      );
 
       # Commands the plugins call.
       extraPackages = with pkgs; [
@@ -74,45 +79,71 @@ in
         # 600 to 1200; default 700.
         control_center.width = 1000;
 
+        # Three separate segments: the bar itself is invisible, and the left and
+        # right groups and the clock each draw their own background.
         bar.main = {
           position = "top";
-          start = [
-            "launcher"
-            "workspaces"
-            "overview"
-            "cat"
-          ];
+          background_opacity = 0.0;
+          compositor_blur = false; # Would blur the gaps between the segments.
+          shadow = false;
+          margin_edge = 0; # The curves need the bar to touch the screen edge.
+          # 8 + the 12 px curve lines the segments up with the windows
+          # (gaps_out = 20 in hyprland.lua).
+          margin_ends = 8;
+          padding = 0;
+          capsule_thickness = 1.0;
+          start = [ "group:left" ];
           center = [ "clock" ];
-          end = [
-            "media"
-            "discord-voice"
-            "group:tools"
-            "tray"
-            "notifications"
-            "network"
-            "bluetooth"
-            "input-volume"
-            "volume"
-            "control-center" # Its Home tab has the power button.
-          ];
-          # Only the first icon shows; hovering unfolds the rest.
+          end = [ "group:right" ];
           capsule_group = [
             {
-              id = "tools";
+              id = "left";
               members = [
-                "screen-toolkit"
-                "clipboard"
-                "keybinds"
-                "hyprland-settings"
-                "nixos-updates"
+                "launcher"
+                "workspaces"
+                "overview"
+                "cat"
               ];
-              accordion = true;
-              accordion_direction = "start";
+              fill = "surface";
+              padding = 12;
+              radius = 12;
+            }
+            {
+              # Screen Toolkit, clipboard, keybinds and Hyprland Settings are
+              # not here to save room; hyprland.lua has their shortcuts.
+              id = "right";
+              members = [
+                "media"
+                "discord-voice"
+                "nixos-updates"
+                "tray"
+                "notifications"
+                "network"
+                "bluetooth"
+                "input-volume"
+                "volume"
+                "control-center" # Its Home tab has the power button.
+              ];
+              fill = "surface";
+              padding = 12;
+              radius = 12;
             }
           ];
         };
 
+        # Panels attach to the clock segment by default. The wallpaper picker is
+        # wider than that segment, so it floats below it instead.
+        shell.panel.wallpaper_placement = "floating";
+
         widget = {
+          clock = {
+            capsule = true;
+            capsule_fill = "surface";
+            # Makes the segment 890 px wide: 20 px past each side of the calendar
+            # it opens, which is 85% of control_center.width.
+            capsule_padding = 427;
+            capsule_radius = 12;
+          };
           # peek: icon only, with the text shown on hover.
           media = {
             peek = true;
@@ -143,9 +174,6 @@ in
             hide_when_disconnected = true;
           };
           nixos-updates.type = "dmopp/nixos-updates:updates";
-          screen-toolkit.type = "alexander/screen-toolkit:widget";
-          keybinds.type = "kenn/keybind-cheatsheet:keybinds";
-          hyprland-settings.type = "michael-retunzew/hyprland-settings:button";
         };
 
         # Bottom center of the wallpaper; windows cover it.

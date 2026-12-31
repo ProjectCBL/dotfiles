@@ -1,0 +1,107 @@
+--- a/src/config/config_types.cpp
++++ b/src/config/config_types.cpp
+@@ -330,7 +330,7 @@
+   spec.padding = bar.widgetCapsulePadding;
+   if (widget != nullptr && widget->hasSetting("capsule_padding")) {
+     spec.padding = std::clamp(
+-        static_cast<float>(widget->getDouble("capsule_padding", static_cast<double>(spec.padding))), 0.0F, 48.0F
++        static_cast<float>(widget->getDouble("capsule_padding", static_cast<double>(spec.padding))), 0.0F, 1000.0F
+     );
+   }
+   if (bar.widgetCapsuleRadius.has_value()) {
+--- a/src/shell/bar/bar.cpp
++++ b/src/shell/bar/bar.cpp
+@@ -973,7 +973,17 @@
+     layoutWidgets(instance.centerWidgets);
+     layoutWidgets(instance.endWidgets);
+ 
+-    auto finalizeCapsules = [isVertical, capsuleCross, widgetHoverPadding = instance.barConfig.widgetCapsulePadding,
++    // An invisible top bar touching the screen edge hands its concave corners to its full-height capsules:
++    // each one flares out into the screen edge.
++    const BarConfig& cfg = instance.barConfig;
++    const bool flareCapsules = cfg.position == "top"
++        && cfg.concaveEdgeCorners
++        && cfg.marginEdge == 0
++        && cfg.backgroundOpacity <= 0.0F
++        && cfg.capsuleThickness >= 1.0F;
++
++    auto finalizeCapsules = [isVertical, capsuleCross, flareCapsules,
++                             widgetHoverPadding = instance.barConfig.widgetCapsulePadding,
+                              &renderer](std::vector<BarCapsuleRun>& runs) {
+       for (auto& run : runs) {
+         Node* shell = run.shell;
+@@ -1031,7 +1041,11 @@
+           continue;
+         }
+         const float pad = run.spec.padding * scale;
+-        const float padMain = pad;
++        const Widget* flareSource = flareCapsules && !run.widgets.empty() ? run.widgets.front() : nullptr;
++        const float flare =
++            flareSource != nullptr ? flareSource->resolvedBarCapsuleRadius(capsuleCross, capsuleCross) : 0.0F;
++        // The flares are part of the shell, which clips its children.
++        const float padMain = pad + flare;
+         const float fullMain = isVertical ? ih : iw;
+         // Collapsed accordion: the shell only spans its always-visible member; the rest are clipped
+         // out and revealed as the hover progress lerps the main extent up to the full content size.
+@@ -1100,10 +1114,18 @@
+         const float capsuleRadius = radiusSource != nullptr ? radiusSource->resolvedBarCapsuleRadius(shellW, shellH)
+                                                             : std::max(0.0F, std::min(shellW, shellH) * 0.5F);
+         bg->setRadius(capsuleRadius);
++        if (flare > 0.0F) {
++          bg->setCornerShapes(CornerShapes{.tl = CornerShape::Concave, .tr = CornerShape::Concave});
++          bg->setLogicalInset(RectInsets{.left = flare, .right = flare});
++        }
+         if (run.container == nullptr) {
+           placeCapsuleHoverBoxes(
+               run, isVertical, shellW, shellH, contentX, contentY, capsuleRadius, widgetHoverPadding
+           );
++          if (flare > 0.0F && !run.hoverBoxes.empty() && run.hoverBoxes.front() != nullptr) {
++            run.hoverBoxes.front()->setCornerShapes(bg->style().corners);
++            run.hoverBoxes.front()->setLogicalInset(bg->style().logicalInset);
++          }
+         }
+         // Members outside the reveal window are clipped out; while collapsed (or collapsing) the
+         // non-primary members are pointer-suppressed by reveal window so their hidden slots don't
+--- a/src/shell/panel/panel_manager.cpp
++++ b/src/shell/panel/panel_manager.cpp
+@@ -47,6 +47,11 @@
+ 
+ namespace {
+ 
++  // An invisible bar only shows its capsules; panels attached to it stay solid instead of vanishing with it.
++  float attachedOpacityFromBar(const BarConfig& bar) {
++    return bar.backgroundOpacity > 0.0F ? bar.backgroundOpacity : 1.0F;
++  }
++
+   constexpr Logger kLog("panel");
+   constexpr auto kKeyboardRelaxDelay = std::chrono::milliseconds(100);
+   constexpr auto kCaptureCloseTimeout = std::chrono::milliseconds(250);
+@@ -1205,7 +1210,7 @@
+     m_panelVisualWidth = panelWidth;
+     m_panelVisualHeight = panelHeight;
+     m_attachedBackgroundOpacity = m_activePanel->inheritsBarBackgroundOpacity()
+-        ? barConfig.backgroundOpacity
++        ? attachedOpacityFromBar(barConfig)
+         : m_activePanel->attachedBackgroundOpacityOverride();
+     m_attachedContactShadow = barConfig.contactShadow;
+     m_attachedRevealProgress = 0.0F;
+@@ -2766,7 +2771,7 @@
+   }
+   bool changed = false;
+   if (m_activePanel->inheritsBarBackgroundOpacity()) {
+-    const float newOpacity = barConfig.backgroundOpacity;
++    const float newOpacity = attachedOpacityFromBar(barConfig);
+     if (std::abs(newOpacity - m_attachedBackgroundOpacity) >= 0.001F) {
+       m_attachedBackgroundOpacity = newOpacity;
+       m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, m_attachedBackgroundOpacity));
+--- a/src/shell/settings/widget_settings_registry.cpp
++++ b/src/shell/settings/widget_settings_registry.cpp
+@@ -673,7 +673,7 @@
+     capsuleForeground.visibleWhen = capsuleOn;
+ 
+     auto capsulePadding = withGroup(
+-        intSpec("capsule_padding", static_cast<std::int64_t>(Style::barCapsulePadding), 0.0, 48.0, 1.0), "capsule"
++        intSpec("capsule_padding", static_cast<std::int64_t>(Style::barCapsulePadding), 0.0, 1000.0, 1.0), "capsule"
+     );
+     capsulePadding.visibleWhen = capsuleOn;
+     auto capsuleRadius = withGroup(optionalDoubleSpec("capsule_radius", 0.0, 80.0), "capsule");

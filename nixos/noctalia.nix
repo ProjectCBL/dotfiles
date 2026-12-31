@@ -66,33 +66,61 @@
           end = [
             "media"
             "discord-voice"
+            "group:tools"
             "tray"
-            "nixos-updates"
-            "screen-toolkit"
-            "keybinds"
-            "hyprland-settings"
             "notifications"
-            "clipboard"
             "network"
             "bluetooth"
             "input-volume"
             "volume"
-            "control-center"
-            "session"
+            "control-center" # Its Home tab has the power button.
+          ];
+          # Only the first icon shows; hovering unfolds the rest.
+          capsule_group = [
+            {
+              id = "tools";
+              members = [
+                "screen-toolkit"
+                "clipboard"
+                "keybinds"
+                "hyprland-settings"
+                "nixos-updates"
+              ];
+              accordion = true;
+              accordion_direction = "start";
+            }
           ];
         };
 
         widget = {
-          bluetooth.show_label = true;
-          volume.device = "output";
+          # peek: icon only, with the text shown on hover.
+          media = {
+            peek = true;
+            hide_when_no_media = true;
+          };
+          tray.drawer = true;
+          network.show_label = false;
+          bluetooth = {
+            show_label = true;
+            peek = true;
+          };
+          volume = {
+            device = "output";
+            peek = true;
+          };
           input-volume = {
             type = "volume";
             device = "input";
             show_label = false;
+            hide_when_inactive = true;
           };
 
           overview.type = "omerfuyar/overview:widget";
-          discord-voice.type = "raycursive/discord-voice:bar";
+          discord-voice = {
+            type = "raycursive/discord-voice:bar";
+            show_channel_name = false;
+            hide_when_disconnected = true;
+          };
           nixos-updates.type = "dmopp/nixos-updates:updates";
           screen-toolkit.type = "alexander/screen-toolkit:widget";
           keybinds.type = "kenn/keybind-cheatsheet:keybinds";

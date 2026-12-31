@@ -29,6 +29,14 @@ hl.monitor({
     scale    = "auto",
 })
 
+-- The KTC H27S5C's preferred mode is only 60 Hz.
+hl.monitor({
+    output   = "DP-1",
+    mode     = "2560x1440@144",
+    position = "auto",
+    scale    = 1,
+})
+
 
 ---------------------
 ---- MY PROGRAMS ----

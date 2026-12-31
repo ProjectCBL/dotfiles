@@ -10,6 +10,21 @@
   ...
 }:
 
+let
+  # Desktop Launcher only looks for apps in /usr/share and the home folder, so
+  # it finds nothing on NixOS. Add the NixOS folders; every other plugin is
+  # linked unchanged. The build fails if an update changes the patched line.
+  communityPlugins = pkgs.runCommand "noctalia-community-plugins" { } ''
+    mkdir $out
+    ln -s ${inputs.noctalia-community-plugins}/* $out/
+    rm $out/desktop-launcher
+    cp -r --no-preserve=mode ${inputs.noctalia-community-plugins}/desktop-launcher $out/
+    substituteInPlace $out/desktop-launcher/widget.luau --replace-fail \
+      '"/usr/share/applications/",' \
+      '"/usr/share/applications/", "/etc/profiles/per-user/projectcbl/share/applications/", "/run/current-system/sw/share/applications/",'
+  '';
+in
+
 {
   # Noctalia's Bluetooth panel replaces Blueman. bt-agent (from Nixarchy)
   # accepts every pairing request by itself, so Noctalia could never ask.
@@ -65,6 +80,7 @@
             "launcher"
             "workspaces"
             "overview"
+            "cat"
           ];
           center = [ "clock" ];
           end = [
@@ -119,6 +135,7 @@
             hide_when_inactive = true;
           };
 
+          cat.type = "dotnetrob/cat:cat"; # Runs faster as CPU use rises.
           overview.type = "omerfuyar/overview:widget";
           discord-voice = {
             type = "raycursive/discord-voice:bar";
@@ -131,16 +148,36 @@
           hyprland-settings.type = "michael-retunzew/hyprland-settings:button";
         };
 
+        # Bottom center of the wallpaper; windows cover it.
+        desktop_widgets = {
+          enabled = true;
+          widget.launcher = {
+            type = "yocraft/desktop-launcher:widget";
+            output = "DP-1";
+            cx = 1280.0;
+            cy = 1350.0;
+            settings.apps = [
+              "firefox"
+              "discord"
+              "steam"
+              "com.mitchellh.ghostty"
+              "org.gnome.Nautilus"
+            ];
+          };
+        };
+
         plugins = {
           # Community plugins come from flake.lock and never update themselves.
           auto_update = "official";
           enabled = [
             "alexander/screen-toolkit"
             "dmopp/nixos-updates"
+            "dotnetrob/cat"
             "kenn/keybind-cheatsheet"
             "michael-retunzew/hyprland-settings"
             "omerfuyar/overview"
             "raycursive/discord-voice"
+            "yocraft/desktop-launcher"
           ];
           source = [
             {
@@ -152,7 +189,7 @@
             {
               name = "community";
               kind = "path";
-              location = "${inputs.noctalia-community-plugins}";
+              location = "${communityPlugins}";
               enabled = true;
             }
           ];

@@ -55,6 +55,10 @@
           default.path = "/home/projectcbl/Pictures/Wallpapers/Custom/wp14215581-google-art-wallpapers.png";
         };
 
+        # Every Control Center tab, including the calendar the clock opens.
+        # 600 to 1200; default 700.
+        control_center.width = 1000;
+
         bar.main = {
           position = "top";
           start = [

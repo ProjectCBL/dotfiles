@@ -24,6 +24,9 @@
     # Likewise for dwproton only:
     #   nix flake update nixpkgs-dwproton
     nixpkgs-dwproton.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Likewise for Godot only:
+    #   nix flake update nixpkgs-godot
+    nixpkgs-godot.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Likewise for the Noctalia package only:
     #   nix flake update nixpkgs-noctalia
     nixpkgs-noctalia.url = "github:NixOS/nixpkgs/nixos-unstable";

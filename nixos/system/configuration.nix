@@ -327,6 +327,8 @@ in
     bibata-cursors
     papirus-icon-theme
     pkgsUnstable.codex
+    # NixOS 26.05 stops at Godot 4.7.
+    inputs.nixpkgs-godot.legacyPackages.${pkgs.stdenv.hostPlatform.system}.godot_4_8
     kdePackages.dolphin
     kdePackages.gwenview
     kdePackages.qtdeclarative
